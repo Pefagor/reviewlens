@@ -44,6 +44,11 @@
   - ruff `UP017` (устаревший `timezone.utc`) и `E501` — исправлено в `reviewlens/report.py`;
   - `ruff format` — переформатировано 5 файлов.
 
+  На GitHub первый запуск Quality CI прошёл успешно, но в журналах обоих workflow появилось
+  предупреждение *Node.js 20 is deprecated* для actions/checkout@v4, setup-python@v5 и др.
+  Исправлено обновлением всех actions до версий на Node.js 24 (коммит «Обновить actions…»);
+  после этого предупреждение исчезло.
+
 ## Project CI — полезное действие
 
 - **Workflow:** [`.github/workflows/02-project.yml`](.github/workflows/02-project.yml) ·

@@ -37,8 +37,8 @@ jobs:
     name: "1. Обучить модель и проанализировать отзывы"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -51,7 +51,7 @@ jobs:
       - name: Результат в Summary запуска
         run: cat site/summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Сохранить отчёт как артефакт
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reviewlens-report
           path: site/
@@ -63,18 +63,18 @@ jobs:
     needs: analyze
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: reviewlens-report
           path: received/
       - name: "scripts/verify_report.py"
         run: python scripts/verify_report.py --report received/ --reviews "$REVIEWS"
       - name: Подготовить сайт для GitHub Pages
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: received/
 
@@ -90,7 +90,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Ссылка на отчёт
         run: |
           echo "[PROJECT] Отчёт опубликован: ${{ steps.deployment.outputs.page_url }}"
