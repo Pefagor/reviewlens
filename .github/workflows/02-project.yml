@@ -1,0 +1,97 @@
+name: 02 · Project CI — отчёт по отзывам
+
+# Строит отчёт, когда меняются данные или код анализа, и по кнопке
+# Run workflow (можно указать другой CSV с отзывами и порог качества).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/**"
+      - "reviewlens/**"
+      - "requirements.txt"
+      - ".github/workflows/02-project.yml"
+  workflow_dispatch:
+    inputs:
+      reviews:
+        description: "CSV с отзывами (id,product,text) в репозитории"
+        default: "data/reviews.csv"
+        required: true
+      min_f1:
+        description: "Минимальный macro-F1 модели, иначе отчёт не публикуется"
+        default: "0.80"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: project-ci
+  cancel-in-progress: false
+
+env:
+  REVIEWS: ${{ inputs.reviews || 'data/reviews.csv' }}
+  MIN_F1: ${{ inputs.min_f1 || '0.80' }}
+
+jobs:
+  analyze:
+    name: "1. Обучить модель и проанализировать отзывы"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: "reviewlens analyze"
+        run: |
+          echo "[PROJECT] Вход: data/train.csv (разметка) и $REVIEWS (отзывы)"
+          python -m reviewlens analyze --train data/train.csv --reviews "$REVIEWS" \
+            --min-f1 "$MIN_F1" --out site
+      - name: Результат в Summary запуска
+        run: cat site/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Сохранить отчёт как артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: reviewlens-report
+          path: site/
+          if-no-files-found: error
+          retention-days: 30
+
+  verify:
+    name: "2. Сверить отчёт со входными данными"
+    needs: analyze
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewlens-report
+          path: received/
+      - name: "scripts/verify_report.py"
+        run: python scripts/verify_report.py --report received/ --reviews "$REVIEWS"
+      - name: Подготовить сайт для GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: received/
+
+  publish:
+    name: "3. Опубликовать отчёт на GitHub Pages"
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Ссылка на отчёт
+        run: |
+          echo "[PROJECT] Отчёт опубликован: ${{ steps.deployment.outputs.page_url }}"
+          echo "Отчёт: ${{ steps.deployment.outputs.page_url }}" >> "$GITHUB_STEP_SUMMARY"

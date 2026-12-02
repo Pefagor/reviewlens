@@ -1,0 +1,123 @@
+name: 01 · Quality CI
+
+# Проверяет каждое изменение кода: push в main и pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  lint:
+    name: "Стиль и статический анализ (ruff)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Установить инструменты
+        run: pip install -r requirements-dev.txt
+      - name: "ruff check — ошибки, баги, импорты (правила E,F,I,B,UP,SIM,RUF)"
+        run: |
+          echo "[QUALITY] Что: статический анализ reviewlens/, tests/, scripts/"
+          echo "[QUALITY] Как: ruff check (замечания появятся аннотациями в коде PR)"
+          ruff check --output-format=github .
+          ruff check --statistics .
+      - name: "ruff format --check — единое форматирование"
+        run: |
+          echo "[QUALITY] Как: ruff format --check --diff (покажет, что нужно поменять)"
+          ruff format --check --diff .
+
+  typecheck:
+    name: "Проверка типов (mypy)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: "mypy reviewlens scripts"
+        run: |
+          echo "[QUALITY] Что: согласованность типов в пакете и скриптах"
+          mypy --pretty reviewlens scripts
+
+  tests:
+    name: "Тесты поведения и покрытие (pytest)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: "pytest: модель, аспекты, валидация данных, сквозной сценарий analyze"
+        run: |
+          echo "[QUALITY] Что: юнит-тесты + сквозной тест отчёта; порог покрытия 85%"
+          mkdir -p reports
+          set -o pipefail
+          pytest -v --cov --cov-report=term-missing --cov-report=xml:reports/coverage.xml \
+            --cov-fail-under=85 --junitxml=reports/junit.xml | tee reports/pytest.log
+      - name: Итог в Summary
+        if: always()
+        run: |
+          {
+            echo "### pytest"
+            echo '```'
+            grep -E "passed|failed|error|TOTAL|Required test coverage" reports/pytest.log | tail -5
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Сохранить отчёты тестов
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: reports/
+          retention-days: 14
+
+  data-and-model:
+    name: "Входные данные и качество модели"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: "Валидация CSV: схема, пустые значения, метки, дубликаты, баланс"
+        run: python -m reviewlens validate
+      - name: "Качество модели: macro-F1 на отложенной выборке и 5-fold CV ≥ 0.80"
+        run: |
+          set -o pipefail
+          python -m reviewlens evaluate --min-f1 0.80 | tee model.log
+      - name: Итог в Summary
+        if: always()
+        run: |
+          {
+            echo "### Качество модели"
+            echo '```'
+            cat model.log 2>/dev/null || echo "оценка не выполнялась"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  docs:
+    name: "Документация сдачи (README, SUBMISSION, AI_MODELS)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: "scripts/check_docs.py"
+        run: python scripts/check_docs.py
