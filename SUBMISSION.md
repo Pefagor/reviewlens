@@ -17,8 +17,8 @@
 - **Workflow:** [`.github/workflows/01-quality.yml`](.github/workflows/01-quality.yml) ·
   [все запуски](https://github.com/Pefagor/reviewlens/actions/workflows/01-quality.yml)
 - **Успешный запуск на актуальном коммите:** последний запуск в списке выше на ветке `main`.
-  Запуск на коммите с заполненным SUBMISSION:
-  ссылка будет добавлена после первого запуска на GitHub
+  Пример успешного запуска (5/5 jobs, без предупреждений):
+  https://github.com/Pefagor/reviewlens/actions/runs/46916085524
 - **Что проверяется (5 независимых jobs):**
   1. *Стиль и статический анализ* — `ruff check` (ошибки, потенциальные баги, импорты,
      устаревший синтаксис) и `ruff format --check --diff`.
@@ -58,7 +58,9 @@
   (разметка для обучения) и `data/reviews.csv` (38 отзывов о 5 товарах).
 - **Полезная работа:** проверка данных → оценка и обучение модели → анализ отзывов по товарам
   и аспектам → отчёт → независимая сверка отчёта со входом в отдельном job → публикация.
-- **Успешный запуск:** ссылка будет добавлена после первого запуска на GitHub
+- **Успешные запуски:**
+  - по push (изменение кода): https://github.com/Pefagor/reviewlens/actions/runs/46916085846
+  - ручной запуск (Run workflow): https://github.com/Pefagor/reviewlens/actions/runs/46914967377
 - **Результат:**
   - **опубликованный отчёт:** https://pefagor.github.io/reviewlens/
   - артефакт `reviewlens-report` (index.html, summary.json, predictions.csv, summary.md) на
